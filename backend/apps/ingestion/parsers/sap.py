@@ -1,6 +1,5 @@
 import io
 import csv
-import openpyxl
 from datetime import datetime
 from decimal import Decimal
 import hashlib
@@ -76,21 +75,26 @@ def parse_sap_file(file_obj, batch) -> list:
     filename = getattr(file_obj, 'name', '').lower()
 
     if filename.endswith('.xlsx'):
-        # Excel parsing
-        wb = openpyxl.load_workbook(file_obj, data_only=True)
-        sheet = wb.active
-        headers = []
-        for i, row in enumerate(sheet.iter_rows(values_only=True), 1):
-            if i == 1:
-                headers = [str(cell).strip() for cell in row if cell is not None]
-                continue
-            if not any(row):
-                continue
-            row_dict = {}
-            for col_idx, cell in enumerate(row):
-                if col_idx < len(headers):
-                    row_dict[headers[col_idx]] = cell
-            raw_rows_data.append(row_dict)
+        # Lazy-import openpyxl and stream in read-only mode to keep memory low on Free tier
+        import openpyxl
+
+        wb = openpyxl.load_workbook(file_obj, read_only=True, data_only=True)
+        try:
+            sheet = wb.active
+            headers = []
+            for i, row in enumerate(sheet.iter_rows(values_only=True), 1):
+                if i == 1:
+                    headers = [str(cell).strip() for cell in row if cell is not None]
+                    continue
+                if not any(row):
+                    continue
+                row_dict = {}
+                for col_idx, cell in enumerate(row):
+                    if col_idx < len(headers):
+                        row_dict[headers[col_idx]] = cell
+                raw_rows_data.append(row_dict)
+        finally:
+            wb.close()
     else:
         # Text/CSV parsing
         content = file_obj.read()

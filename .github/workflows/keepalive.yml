@@ -2,8 +2,8 @@ name: Supabase & Render Keep-Alive
 
 on:
   schedule:
-    # Run every 6 hours (0:00, 6:00, 12:00, 18:00 UTC)
-    - cron: '0 */6 * * *'
+    # Run every 10 minutes to prevent Render 15-min sleep and Supabase 7-day pause
+    - cron: '*/10 * * * *'
   workflow_dispatch: # Allows manual trigger from GitHub Actions tab
 
 jobs:
@@ -14,7 +14,7 @@ jobs:
       - name: Ping Health Endpoint (Keeps Supabase DB Active)
         run: |
           echo "Pinging AuditFlow backend health check endpoint..."
-          RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" https://auditflow-backend-fmds.onrender.com/api/health/)
+          RESPONSE=$(curl -s -m 60 -w "\nHTTP_STATUS:%{http_code}" https://auditflow-backend-fmds.onrender.com/api/health/)
           echo "$RESPONSE"
           STATUS=$(echo "$RESPONSE" | grep "HTTP_STATUS:" | cut -d':' -f2)
           if [ "$STATUS" -eq 200 ]; then
